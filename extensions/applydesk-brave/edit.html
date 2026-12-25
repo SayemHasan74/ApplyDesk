@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Save to ApplyDesk</title>
+<link rel="stylesheet" href="edit.css"></head>
+<body>
+<header><img width="30" height="30" src="icon.png" alt=""> ApplyDesk
+<a href="https://apply-desk-six.vercel.app/jobs" target="_blank" rel="noreferrer">Open Jobs ↗</a></header>
+<h1>Save a job</h1>
+<p id="message" role="status"></p>
+<form>
+<label>Role<input id="role" maxlength="200" required></label>
+<label>Company<input id="company" maxlength="120" required></label>
+<label>Application or post link<input type="url" id="url" required placeholder="https://…"></label>
+<label>Listing text · optional<textarea id="text" rows="3" maxlength="30000" placeholder="Paste the description to include details and an explicit deadline."></textarea></label>
+<button disabled>Save to ApplyDesk</button>
+</form>
+<script type="module" src="edit.js"></script></body></html>

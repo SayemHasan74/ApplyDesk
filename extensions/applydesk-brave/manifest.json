@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "Save to ApplyDesk",
+  "description": "Save one job from its tab title or selected text to your ApplyDesk account.",
+  "version": "1.0.0",
+  "permissions": ["activeTab", "scripting", "contextMenus", "storage"],
+  "host_permissions": ["https://apply-desk-six.vercel.app/*"],
+  "background": { "service_worker": "worker.js", "type": "module" },
+  "action": { "default_title": "Save to ApplyDesk", "default_icon": "icon.png" },
+  "icons": { "128": "icon.png" },
+  "commands": { "_execute_action": { "suggested_key": { "default": "Alt+Shift+J" } } }
+}
