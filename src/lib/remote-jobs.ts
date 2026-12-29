@@ -1,0 +1,85 @@
+import { load } from 'cheerio';
+import { z } from 'zod';
+import { remoteJob, remoteReport, type RemoteJob } from './validators/remote-jobs';
+import { AppError } from './errors';
+
+function normalize(text: string) {
+  return text.toLowerCase().replace(/\b(front|back)[- ]end\b/g, '$1end')
+    .replace(/\bfull[- ]stack\b/g, 'fullstack').replace(/\binternships?\b/g, 'intern')
+    .replace(/[^\p{L}\p{N}+#.]+/gu, ' ').trim();
+}
+
+function matches(title: string, terms: string[]) {
+  const role = normalize(title);
+  if (/\b(senior|sr|lead|principal|staff|director|manager|head)\b/.test(role)) return false;
+  return !terms.length || terms.some((term) => {
+    const key = normalize(term);
+    return !!key && (' ' + role + ' ').includes(' ' + key + ' ');
+  });
+}
+
+async function read(url: string, signal: AbortSignal) {
+  const response = await fetch(url, { signal, cache: 'no-store', redirect: 'error' });
+  if (!response.ok) throw new Error('Feed unavailable');
+  return response;
+}
+
+async function weWork(signal: AbortSignal) {
+  const response = await read('https://weworkremotely.com/remote-jobs.rss', signal);
+  const $ = load(await response.text(), { xml: true });
+  if (!$('rss channel').length) throw new Error('Invalid feed');
+  const jobs: RemoteJob[] = [];
+  for (const item of $('item').toArray()) {
+    const field = (name: string) => $(item).find(name).text().trim();
+    if (!/anywhere in the world|worldwide|bangladesh/i.test(field('region') + ' ' + field('country'))) continue;
+    const [company, ...role] = field('title').split(': ');
+    const job = remoteJob.safeParse({ source: 'We Work Remotely', company, title: role.join(': '),
+      link: field('link'), published: Date.parse(field('pubDate')),
+      expires: field('expires_at') ? Date.parse(field('expires_at')) : null });
+    if (job.success) jobs.push(job.data);
+  }
+  return jobs;
+}
+
+async function himalayas(term: string, signal: AbortSignal) {
+  const query = new URLSearchParams({ country: 'BD', sort: 'recent', q: term });
+  const response = await read('https://himalayas.app/jobs/api/search?' + query, signal);
+  const feed = z.object({ jobs: z.array(z.record(z.string(), z.unknown())).max(20) }).parse(await response.json());
+  const jobs: RemoteJob[] = [];
+  for (const row of feed.jobs) {
+    if (Array.isArray(row.seniority) && row.seniority.length && !row.seniority.includes('Entry-level') && !row.seniority.includes('Mid-level')) continue;
+    const job = remoteJob.safeParse({ source: 'Himalayas', company: row.companyName, title: row.title,
+      link: row.applicationLink, published: Number(row.pubDate) * 1000,
+      expires: row.expiryDate == null ? null : Number(row.expiryDate) * 1000 });
+    if (job.success) jobs.push(job.data);
+  }
+  return jobs;
+}
+
+export async function searchRemote(terms: string[]) {
+  if (!terms.length) return null;
+  const roles = terms.filter((term) => !/^remote( jobs?| work)?$/i.test(term));
+  const queries = roles.length ? roles : [''];
+  const signal = AbortSignal.timeout(25000);
+  const results = await Promise.allSettled([weWork(signal), ...queries.slice(0, 4).map((term) => himalayas(term, signal))]);
+  for (let i = 4; i < queries.length; i += 4) {
+    const batch = queries.slice(i, i + 4).map((term) => himalayas(term, signal));
+    results.push(...await Promise.allSettled(batch));
+  }
+  const incomplete = new Set<RemoteJob['source']>();
+  const jobs: RemoteJob[] = [];
+  results.forEach((result, i) => {
+    if (result.status === 'fulfilled') jobs.push(...result.value);
+    else incomplete.add(i === 0 ? 'We Work Remotely' : 'Himalayas');
+  });
+  if (results.every((result) => result.status === 'rejected')) throw new AppError('INTERNAL', 'Feeds unavailable');
+  const checked = Date.now();
+  const unique = new Map<string, RemoteJob>();
+  for (const job of jobs.sort((a, b) => b.published - a.published)) {
+    if (job.expires !== null && job.expires <= checked) continue;
+    if (!matches(job.title, roles)) continue;
+    const key = normalize(job.company) + ':' + normalize(job.title);
+    if (!unique.has(key)) unique.set(key, job);
+  }
+  return remoteReport.parse({ checked, terms, jobs: [...unique.values()].slice(0, 20), incomplete: [...incomplete] });
+}

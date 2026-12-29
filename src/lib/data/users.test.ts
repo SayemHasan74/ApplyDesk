@@ -29,3 +29,12 @@ it('rejects absent or demo user records and invalid patches before writing', asy
   await expect(updateSettings(userId, { aiDailyLimit: 0 })).rejects.toThrow();
   expect(mocks.update).not.toHaveBeenCalled();
 });
+
+it('saves and clears only the current admin search terms', async () => {
+  for (const jobKeywords of [['Backend', 'Intern'], []]) {
+    mocks.lean.mockResolvedValue({ settings: { groundingEnabled: true, aiDailyLimit: 18, jobKeywords } });
+    expect((await updateSettings(userId, { jobKeywords })).jobKeywords).toEqual(jobKeywords);
+    expect(mocks.update).toHaveBeenLastCalledWith({ _id: userId, role: 'admin' },
+      { $set: { 'settings.jobKeywords': jobKeywords } }, expect.anything());
+  }
+});

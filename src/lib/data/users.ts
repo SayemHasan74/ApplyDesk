@@ -20,6 +20,7 @@ export async function updateSettings(userId: string, patch: SettingsPatch, sessi
   objectId.parse(userId);
   const values = settingsPatchSchema.parse(patch);
   const changes: Record<string, unknown> = {};
+  if (values.jobKeywords !== undefined) changes['settings.jobKeywords'] = values.jobKeywords;
   if (values.groundingEnabled !== undefined) changes['settings.groundingEnabled'] = values.groundingEnabled;
   if (values.aiDailyLimit !== undefined) changes['settings.aiDailyLimit'] = values.aiDailyLimit;
   if (!Object.keys(changes).length) return getSettings(userId, session);

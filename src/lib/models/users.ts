@@ -8,9 +8,11 @@ const schema = new Schema({
   name: { type: String, required: true, maxlength: 120 },
   expiresAt: { type: Date, default: undefined },
   settings: {
+    jobKeywords: { type: [String], default: [] },
     groundingEnabled: { type: Boolean, default: true },
     aiDailyLimit: { type: Number, default: 18, min: 0 },
   },
+  remoteReport: { type: Schema.Types.Mixed, default: undefined },
   gmail: {
     refreshTokenEnc: { type: String, default: null },
     connectedAt: { type: Date, default: null },
@@ -22,4 +24,4 @@ const schema = new Schema({
 ttlIndex(schema);
 schema.index({ role: 1 });
 export type UserDocument = InferSchemaType<typeof schema>;
-export const User = (models.User as Model<UserDocument> | undefined) ?? model('User', schema);
+export const User: Model<UserDocument> = (models.User as Model<UserDocument> | undefined) ?? model('User', schema);
