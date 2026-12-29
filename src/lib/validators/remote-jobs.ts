@@ -7,17 +7,21 @@ export const remoteJob = z.object({
   title: z.string().trim().min(1).max(200),
   company: z.string().trim().min(1).max(120),
   link: z.string().max(2048).url(),
+  apply: z.string().max(2048).url().regex(/^https:\/\//).optional(),
   published: z.number().int().positive(),
   expires: z.number().int().positive().nullable(),
 }).strict().refine(({ link, source }) => {
-  const host = source === 'Himalayas' ? 'https://himalayas.app/' : 'https://weworkremotely.com/';
+  const host = {
+    Himalayas: 'https://himalayas.app/', 'We Work Remotely': 'https://weworkremotely.com/',
+    Bdjobs: 'https://bdjobs.com/h/details/', 'The CV Guy': 'https://thecvguy.net/',
+  }[source];
   return link.startsWith(host);
 });
 
 export const remoteReport = z.object({
   terms: settingsSchema.shape.jobKeywords.unwrap(),
   checked: z.number().int().positive(),
-  incomplete: z.array(z.enum(REMOTE_SOURCES)).max(2),
+  incomplete: z.array(z.enum(REMOTE_SOURCES)).max(4),
   jobs: z.array(remoteJob).max(20),
 }).strict();
 

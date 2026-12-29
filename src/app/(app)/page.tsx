@@ -1,3 +1,5 @@
+import { JobMatches } from '@/components/jobs/job-matches';
+import { getRemoteReport } from '@/lib/data/remote-jobs';
 import Link from 'next/link';
 import { ArrowRight, BriefcaseBusiness, CalendarDays, Check, Clock3, Award } from 'lucide-react';
 import { getUser } from '@/lib/auth/session';
@@ -15,7 +17,7 @@ import { ExpandableText } from '@/components/ui/expandable-text';
 export default async function Dashboard() {
   const user = await getUser();
   if (!user) return null;
-  const [jobs, certs, todos, inbox] = await Promise.all([listJobs(user.userId), listCerts(user.userId), listTodos(user.userId), user.role === 'admin' ? countSuggestions(user.userId) : Promise.resolve(0)]);
+  const [jobs, certs, todos, inbox, report] = await Promise.all([listJobs(user.userId), listCerts(user.userId), listTodos(user.userId), user.role === 'admin' ? countSuggestions(user.userId) : Promise.resolve(0), user.role === 'admin' ? getRemoteReport(user.userId) : null]);
   const today = todayDhaka();
   const summary = jobsSummary(jobs, today);
   const certifications = certsSummary(certs, today);
@@ -37,6 +39,12 @@ export default async function Dashboard() {
       </Link>)}
       {inbox > 0 && <Link href="/inbox" prefetch={false} className="panel px-5 py-5 transition-colors hover:bg-secondary"><span className="block text-3xl font-semibold tabular-nums">{inbox}</span><span className="mt-2 block text-sm text-muted-foreground">Inbox ({inbox})</span></Link>}
     </div>
+    {report && <section className="panel px-5 py-5 sm:px-6">
+      <div className="dashboard-heading"><h2 className="text-xl font-semibold">Job matches</h2>
+        <Link href="/settings#remote-title" prefetch={false} className="dashboard-link">View all and search<ArrowRight className="size-3.5" aria-hidden /></Link>
+      </div>
+      <JobMatches report={report} limit={5} />
+    </section>}
     <DeadlineLists jobs={summary.closest} certs={certifications.closest} today={today} />
     <section className="panel px-5 py-5 sm:px-6" aria-labelledby="todays-todos"><div className="dashboard-heading"><h2 id="todays-todos" className="text-xl font-semibold">Today&apos;s to-dos</h2><Link href="/todos" prefetch={false} className="dashboard-link">Open list<ArrowRight className="size-3.5" aria-hidden="true" /></Link></div>
       {sections.today.length ? <ul className="divide-y">{sections.today.slice(0, 5).map((item) => <li key={item.id} className="flex items-center justify-between gap-3 py-4"><div className="min-w-0"><ExpandableText text={item.title} lines={2} />{item.details && <div className="mt-1 text-sm text-muted-foreground"><ExpandableText text={item.details} lines={2} /></div>}</div><Link href="/todos" prefetch={false} className="min-h-11 shrink-0 py-3 text-sm underline" aria-label={`View ${item.title}`}>View</Link></li>)}</ul> : <p className="py-6 text-sm text-muted-foreground">No to-dos due today.</p>}

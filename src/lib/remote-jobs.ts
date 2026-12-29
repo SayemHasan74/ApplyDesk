@@ -1,3 +1,4 @@
+import { bdjobs, cvGuy } from './bangladesh-jobs';
 import { load } from 'cheerio';
 import { z } from 'zod';
 import { remoteJob, remoteReport, type RemoteJob } from './validators/remote-jobs';
@@ -34,7 +35,7 @@ async function weWork(signal: AbortSignal) {
     if (!/anywhere in the world|worldwide|bangladesh/i.test(field('region') + ' ' + field('country'))) continue;
     const [company, ...role] = field('title').split(': ');
     const job = remoteJob.safeParse({ source: 'We Work Remotely', company, title: role.join(': '),
-      link: field('link'), published: Date.parse(field('pubDate')),
+      link: field('guid') || field('link'), apply: field('link'), published: Date.parse(field('pubDate')),
       expires: field('expires_at') ? Date.parse(field('expires_at')) : null });
     if (job.success) jobs.push(job.data);
   }
@@ -49,19 +50,27 @@ async function himalayas(term: string, signal: AbortSignal) {
   for (const row of feed.jobs) {
     if (Array.isArray(row.seniority) && row.seniority.length && !row.seniority.includes('Entry-level') && !row.seniority.includes('Mid-level')) continue;
     const job = remoteJob.safeParse({ source: 'Himalayas', company: row.companyName, title: row.title,
-      link: row.applicationLink, published: Number(row.pubDate) * 1000,
+      link: row.guid ?? row.applicationLink, apply: row.applicationLink, published: Number(row.pubDate) * 1000,
       expires: row.expiryDate == null ? null : Number(row.expiryDate) * 1000 });
     if (job.success) jobs.push(job.data);
   }
   return jobs;
 }
 
-export async function searchRemote(terms: string[]) {
+export async function searchRemote(terms: string[], previous: RemoteJob[] = []) {
   if (!terms.length) return null;
   const roles = terms.filter((term) => !/^remote( jobs?| work)?$/i.test(term));
   const queries = roles.length ? roles : [''];
   const signal = AbortSignal.timeout(25000);
-  const results = await Promise.allSettled([weWork(signal), ...queries.slice(0, 4).map((term) => himalayas(term, signal))]);
+  const sources: RemoteJob['source'][] = ['We Work Remotely'];
+  const requests = [weWork(signal)];
+  if (roles.length) {
+    sources.push('Bdjobs', 'The CV Guy');
+    requests.push(read('https://bdjobs.com/h/jobs/', signal).then((r) => r.text()).then(bdjobs),
+      read('https://thecvguy.net/wp-json/wp/v2/posts?per_page=100&_fields=title,link,date_gmt,content', signal)
+        .then((r) => r.json()).then((data) => cvGuy(data, (title) => matches(title, roles))));
+  }
+  const results = await Promise.allSettled([...requests, ...queries.slice(0, 4).map((term) => himalayas(term, signal))]);
   for (let i = 4; i < queries.length; i += 4) {
     const batch = queries.slice(i, i + 4).map((term) => himalayas(term, signal));
     results.push(...await Promise.allSettled(batch));
@@ -70,12 +79,14 @@ export async function searchRemote(terms: string[]) {
   const jobs: RemoteJob[] = [];
   results.forEach((result, i) => {
     if (result.status === 'fulfilled') jobs.push(...result.value);
-    else incomplete.add(i === 0 ? 'We Work Remotely' : 'Himalayas');
+    else incomplete.add(sources[i] ?? 'Himalayas');
   });
   if (results.every((result) => result.status === 'rejected')) throw new AppError('INTERNAL', 'Feeds unavailable');
   const checked = Date.now();
+  if (roles.length) jobs.push(...previous.filter((job) => job.source === 'Bdjobs' && job.expires));
+  const local = (job: RemoteJob) => Number(job.source === 'Bdjobs' || job.source === 'The CV Guy');
   const unique = new Map<string, RemoteJob>();
-  for (const job of jobs.sort((a, b) => b.published - a.published)) {
+  for (const job of jobs.sort((a, b) => local(b) - local(a) || b.published - a.published)) {
     if (job.expires !== null && job.expires <= checked) continue;
     if (!matches(job.title, roles)) continue;
     const key = normalize(job.company) + ':' + normalize(job.title);

@@ -48,4 +48,4 @@ export type CreatedFrom = typeof CREATED_FROM[number];
 
 export const MAX_JOB_KEYWORDS = 20;
 export const MAX_KEYWORD_LENGTH = 60;
-export const REMOTE_SOURCES = ['Himalayas', 'We Work Remotely'] as const;
+export const REMOTE_SOURCES = ['Himalayas', 'We Work Remotely', 'Bdjobs', 'The CV Guy'] as const;
