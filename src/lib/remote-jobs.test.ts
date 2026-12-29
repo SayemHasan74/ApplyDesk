@@ -70,3 +70,14 @@ it('retains unexpired local matches during a partial outage and drops expired on
   expect(report?.jobs).toEqual([post]);
   expect(report?.incomplete).toContain('The CV Guy');
 });
+
+it('filters the scheduled CV feed by current keywords when direct access fails', async () => {
+  vi.stubGlobal('fetch', async (url: string) => url.endsWith('.rss') ? new Response(rss('USA')) : new Response('', { status: 503 }));
+  const post = { source: 'The CV Guy' as const, title: 'QA Intern', company: 'Example',
+    link: 'https://thecvguy.net/job/', published: 1700000000000, expires: null };
+  const snapshot = { checked: Date.now(), listings: [post, { ...post, title: 'Artist' }] };
+  const report = await searchRemote(['QA'], [], snapshot);
+  expect(report?.jobs).toEqual([post]);
+  expect(report?.cvChecked).toBe(snapshot.checked);
+  expect(report?.incomplete).not.toContain('The CV Guy');
+});

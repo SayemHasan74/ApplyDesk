@@ -12,6 +12,7 @@ const schema = new Schema({
     groundingEnabled: { type: Boolean, default: true },
     aiDailyLimit: { type: Number, default: 18, min: 0 },
   },
+  cvSnapshot: { type: Schema.Types.Mixed, default: undefined },
   remoteReport: { type: Schema.Types.Mixed, default: undefined },
   gmail: {
     refreshTokenEnc: { type: String, default: null },

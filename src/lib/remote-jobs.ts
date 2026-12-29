@@ -1,7 +1,7 @@
 import { bdjobs, cvGuy } from './bangladesh-jobs';
 import { load } from 'cheerio';
 import { z } from 'zod';
-import { remoteJob, remoteReport, type RemoteJob } from './validators/remote-jobs';
+import { remoteJob, remoteReport, type RemoteJob, type CvSnapshot } from './validators/remote-jobs';
 import { AppError } from './errors';
 
 function normalize(text: string) {
@@ -67,7 +67,7 @@ async function cvListings(roles: string[], signal: AbortSignal) {
   return cvGuy(await details.json(), (title) => matches(title, roles));
 }
 
-export async function searchRemote(terms: string[], previous: RemoteJob[] = []) {
+export async function searchRemote(terms: string[], previous: RemoteJob[] = [], snapshot?: CvSnapshot) {
   if (!terms.length) return null;
   const roles = terms.filter((term) => !/^remote( jobs?| work)?$/i.test(term));
   const queries = roles.length ? roles : [''];
@@ -84,6 +84,7 @@ export async function searchRemote(terms: string[], previous: RemoteJob[] = []) 
     const batch = queries.slice(i, i + 4).map((term) => himalayas(term, signal));
     results.push(...await Promise.allSettled(batch));
   }
+  const cvChecked = roles.length && results[2].status === 'rejected' ? snapshot?.checked : undefined;
   const incomplete = new Set<RemoteJob['source']>();
   const jobs: RemoteJob[] = [];
   results.forEach((result, i) => {
@@ -92,6 +93,10 @@ export async function searchRemote(terms: string[], previous: RemoteJob[] = []) 
   });
   if (results.every((result) => result.status === 'rejected')) throw new AppError('INTERNAL', 'Feeds unavailable');
   const checked = Date.now();
+  if (incomplete.has('The CV Guy') && snapshot) {
+    jobs.push(...snapshot.listings);
+    if (checked - snapshot.checked < 24 * 3600000) incomplete.delete('The CV Guy');
+  }
   if (roles.length) jobs.push(...previous.filter((job) => (job.source === 'Bdjobs' || (job.source === 'The CV Guy' && incomplete.has(job.source))) && job.expires));
   const local = (job: RemoteJob) => Number(job.source === 'Bdjobs' || job.source === 'The CV Guy');
   const unique = new Map<string, RemoteJob>();
@@ -101,5 +106,5 @@ export async function searchRemote(terms: string[], previous: RemoteJob[] = []) 
     const key = normalize(job.company) + ':' + normalize(job.title);
     if (!unique.has(key)) unique.set(key, job);
   }
-  return remoteReport.parse({ checked, terms, jobs: [...unique.values()].slice(0, 20), incomplete: [...incomplete] });
+  return remoteReport.parse({ checked, cvChecked, terms, jobs: [...unique.values()].slice(0, 20), incomplete: [...incomplete] });
 }

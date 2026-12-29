@@ -18,7 +18,14 @@ export const remoteJob = z.object({
   return link.startsWith(host);
 });
 
+export const cvSnapshot = z.object({
+  checked: z.number().int().positive(),
+  listings: z.array(remoteJob.refine((job) => job.source === 'The CV Guy')).min(1).max(100),
+}).strict();
+export type CvSnapshot = z.infer<typeof cvSnapshot>;
+
 export const remoteReport = z.object({
+  cvChecked: z.number().int().positive().optional(),
   terms: settingsSchema.shape.jobKeywords.unwrap(),
   checked: z.number().int().positive(),
   incomplete: z.array(z.enum(REMOTE_SOURCES)).max(4),

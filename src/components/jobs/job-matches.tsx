@@ -7,6 +7,7 @@ const time = new Intl.DateTimeFormat('en-GB', { timeZone: TIMEZONE, dateStyle: '
 export function JobMatches({ report, limit = 20 }: { report: RemoteReport; limit?: number }) {
   return <div className="mt-3">
     <p role="status" className="text-sm text-muted-foreground">{report.jobs.length} matches · Checked {time.format(report.checked)} (Dhaka)</p>
+    {report.cvChecked && <p className="text-sm text-muted-foreground">The CV Guy feed refreshed {time.format(report.cvChecked)} (Dhaka)</p>}
     {!!report.incomplete.length && <p role="alert" className="mt-1 text-sm text-destructive">Incomplete results from {report.incomplete.join(', ')}. Try again later.</p>}
     <ul className="mt-2 divide-y">{report.jobs.slice(0, limit).map((job) => {
       const local = job.source === 'Bdjobs' || job.source === 'The CV Guy';

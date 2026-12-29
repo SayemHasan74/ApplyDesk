@@ -2,7 +2,7 @@ import 'server-only';
 import { connectDb } from '../db';
 import { User } from '../models/users';
 import { objectId } from '../validators/fields';
-import { remoteReport } from '../validators/remote-jobs';
+import { remoteReport, cvSnapshot, type CvSnapshot } from '../validators/remote-jobs';
 import { searchRemote } from '../remote-jobs';
 import { getSettings } from './users';
 import { AppError } from '../errors';
@@ -17,9 +17,21 @@ export async function getRemoteReport(userId: string) {
   return { ...report.data, jobs: report.data.jobs.filter((job) => !job.expires || job.expires > now) };
 }
 
-export async function refreshRemoteJobs(userId: string) {
-  const [{ jobKeywords = [] }, previous] = await Promise.all([getSettings(userId), getRemoteReport(userId)]);
-  const report = await searchRemote(jobKeywords, previous?.jobs);
+async function getSnapshot(userId: string, incoming?: CvSnapshot) {
+  objectId.parse(userId);
+  await connectDb();
+  const filter = { _id: userId, role: 'admin' } as const;
+  if (incoming) {
+    await User.updateOne(filter, { $set: { cvSnapshot: incoming } });
+    return incoming;
+  }
+  const admin = await User.findOne(filter).select('cvSnapshot -_id').lean();
+  return cvSnapshot.safeParse(admin?.cvSnapshot).data;
+}
+
+export async function refreshRemoteJobs(userId: string, incoming?: CvSnapshot) {
+  const [{ jobKeywords = [] }, previous, snapshot] = await Promise.all([getSettings(userId), getRemoteReport(userId), getSnapshot(userId, incoming)]);
+  const report = await searchRemote(jobKeywords, previous?.jobs, snapshot);
   if (!report) return null;
   const result = await User.updateOne({ _id: userId, role: 'admin', 'settings.jobKeywords': jobKeywords },
     { $set: { remoteReport: report } });
