@@ -3,24 +3,11 @@ on:
   schedule:
     - cron: '0 3,14 * * *'
   workflow_dispatch:
-permissions:
-  contents: read
+permissions: {}
 jobs:
   search:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-      - name: Collect public listings from The CV Guy
-        continue-on-error: true
-        run: |
-          npm ci --ignore-scripts --no-audit --no-fund
-          node --import tsx scripts/cv-feed.ts "$RUNNER_TEMP/feed.json"
       - name: Refresh ApplyDesk matches
         env:
           APP_URL: https://apply-desk-six.vercel.app
@@ -28,6 +15,4 @@ jobs:
         run: |
           set -eu
           test -n "$CRON_SECRET"
-          file="$RUNNER_TEMP/feed.json"
-          if [ ! -s "$file" ]; then echo '{}' > "$file"; fi
-          curl --fail --max-time 70 --proto '=https' --json "@$file" -H "x-cron-secret: $CRON_SECRET" "${APP_URL%/}/api/cron/remote-jobs"
+          curl --fail --max-time 70 --proto '=https' --json '{}' -H "x-cron-secret: $CRON_SECRET" "${APP_URL%/}/api/cron/remote-jobs"

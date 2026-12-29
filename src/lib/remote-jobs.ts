@@ -106,5 +106,5 @@ export async function searchRemote(terms: string[], previous: RemoteJob[] = [], 
     const key = normalize(job.company) + ':' + normalize(job.title);
     if (!unique.has(key)) unique.set(key, job);
   }
-  return remoteReport.parse({ checked, cvChecked, terms, jobs: [...unique.values()].slice(0, 20), incomplete: [...incomplete] });
+  return remoteReport.parse({ checked, ...(cvChecked ? { cvChecked } : {}), terms, jobs: [...unique.values()].slice(0, 20), incomplete: [...incomplete] });
 }

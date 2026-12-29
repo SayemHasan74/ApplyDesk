@@ -1,4 +1,3 @@
-import { writeFile } from 'node:fs/promises';
 import { cvGuy } from '../src/lib/bangladesh-jobs';
 import { cvSnapshot } from '../src/lib/validators/remote-jobs';
 
@@ -8,7 +7,14 @@ async function collect() {
   if (!response.ok) throw new Error('The CV Guy returned ' + response.status);
   const listings = cvGuy(await response.json(), () => true).slice(0, 100);
   const snapshot = cvSnapshot.parse({ checked: Date.now(), listings });
-  await writeFile(process.argv[2], JSON.stringify({ snapshot }));
+  const secret = process.env.CRON_SECRET?.trim();
+  if (!secret) throw new Error('Missing ApplyDesk cron configuration');
+  const result = await fetch('https://apply-desk-six.vercel.app/api/cron/remote-jobs', {
+    method: 'POST', redirect: 'error', signal: AbortSignal.timeout(60000),
+    headers: { 'Content-Type': 'application/json', 'x-cron-secret': secret },
+    body: JSON.stringify({ snapshot }),
+  });
+  if (!result.ok || !(await result.json()).ok) throw new Error('ApplyDesk refresh failed');
 }
 
 await collect();
