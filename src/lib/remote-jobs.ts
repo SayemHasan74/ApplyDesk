@@ -57,6 +57,16 @@ async function himalayas(term: string, signal: AbortSignal) {
   return jobs;
 }
 
+async function cvListings(roles: string[], signal: AbortSignal) {
+  const base = 'https://thecvguy.net/wp-json/wp/v2/posts?';
+  const index = await read(base + 'per_page=100&_fields=id,title', signal);
+  const posts = z.array(z.object({ id: z.number().int().positive(), title: z.object({ rendered: z.string() }) })).parse(await index.json());
+  const ids = posts.filter((post) => matches(load(post.title.rendered).text(), roles)).slice(0, 20).map((post) => post.id);
+  if (!ids.length) return [];
+  const details = await read(base + 'per_page=20&_fields=title,link,date_gmt,content&include=' + ids.join(','), signal);
+  return cvGuy(await details.json(), (title) => matches(title, roles));
+}
+
 export async function searchRemote(terms: string[], previous: RemoteJob[] = []) {
   if (!terms.length) return null;
   const roles = terms.filter((term) => !/^remote( jobs?| work)?$/i.test(term));
@@ -67,8 +77,7 @@ export async function searchRemote(terms: string[], previous: RemoteJob[] = []) 
   if (roles.length) {
     sources.push('Bdjobs', 'The CV Guy');
     requests.push(read('https://bdjobs.com/h/jobs/', signal).then((r) => r.text()).then(bdjobs),
-      read('https://thecvguy.net/wp-json/wp/v2/posts?per_page=100&_fields=title,link,date_gmt,content', signal)
-        .then((r) => r.json()).then((data) => cvGuy(data, (title) => matches(title, roles))));
+      cvListings(roles, signal));
   }
   const results = await Promise.allSettled([...requests, ...queries.slice(0, 4).map((term) => himalayas(term, signal))]);
   for (let i = 4; i < queries.length; i += 4) {
@@ -83,7 +92,7 @@ export async function searchRemote(terms: string[], previous: RemoteJob[] = []) 
   });
   if (results.every((result) => result.status === 'rejected')) throw new AppError('INTERNAL', 'Feeds unavailable');
   const checked = Date.now();
-  if (roles.length) jobs.push(...previous.filter((job) => job.source === 'Bdjobs' && job.expires));
+  if (roles.length) jobs.push(...previous.filter((job) => (job.source === 'Bdjobs' || (job.source === 'The CV Guy' && incomplete.has(job.source))) && job.expires));
   const local = (job: RemoteJob) => Number(job.source === 'Bdjobs' || job.source === 'The CV Guy');
   const unique = new Map<string, RemoteJob>();
   for (const job of jobs.sort((a, b) => local(b) - local(a) || b.published - a.published)) {

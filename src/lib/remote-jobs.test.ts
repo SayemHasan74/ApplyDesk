@@ -61,3 +61,12 @@ it('keeps the original post, extracts the official link, and does not invent mis
     expires: Date.parse('2027-01-04T17:59:59.999Z') });
   expect(cvGuy([{ ...post, content: { rendered: 'Deadline not stated' } }], () => true)[0].expires).toBeNull();
 });
+
+it('retains unexpired local matches during a partial outage and drops expired ones', async () => {
+  vi.stubGlobal('fetch', async (url: string) => url.endsWith('.rss') ? new Response(rss('USA')) : new Response('', { status: 503 }));
+  const post = { source: 'The CV Guy' as const, title: 'Software Engineer', company: 'Example',
+    link: 'https://thecvguy.net/job/', published: 1700000000000, expires: 2200000000000 };
+  const report = await searchRemote(['software engineer'], [post, { ...post, company: 'Closed', expires: 1 }]);
+  expect(report?.jobs).toEqual([post]);
+  expect(report?.incomplete).toContain('The CV Guy');
+});
