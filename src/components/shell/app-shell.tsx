@@ -13,7 +13,7 @@ export function AppShell({ user, children }: { user: CurrentUser; children: Reac
       <div className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-x-7 px-5 sm:px-8">
         <Link href="/" prefetch={false} className="brand py-4 text-[26px] font-semibold tracking-tight">ApplyDesk</Link>
         <nav aria-label="Main navigation" className="order-last flex w-full gap-6 overflow-x-auto sm:order-none sm:w-auto">
-          <NavLink href="/">Dashboard</NavLink><NavLink href="/jobs">Jobs</NavLink><NavLink href="/certifications">Certifications</NavLink><NavLink href="/todos">To-do</NavLink>
+          <NavLink href="/">Dashboard</NavLink>{user.role === 'admin' && <NavLink href="/discover">Discover</NavLink>}<NavLink href="/jobs">Jobs</NavLink><NavLink href="/certifications">Certifications</NavLink><NavLink href="/todos">To-do</NavLink>
         </nav>
         <div className="ml-auto flex items-center gap-2"><ThemeToggle lightIcon={<Sun className="size-4" aria-hidden="true" />} darkIcon={<Moon className="size-4" aria-hidden="true" />} /><UserMenu user={user} chevron={<ChevronDown className="size-3 shrink-0" aria-hidden="true" />} /></div>
       </div>

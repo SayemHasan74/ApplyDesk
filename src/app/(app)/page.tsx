@@ -41,9 +41,9 @@ export default async function Dashboard() {
     </div>
     {report && <section className="panel px-5 py-5 sm:px-6">
       <div className="dashboard-heading"><h2 className="text-xl font-semibold">Job matches</h2>
-        <Link href="/settings#remote-title" prefetch={false} className="dashboard-link">View all and search<ArrowRight className="size-3.5" aria-hidden /></Link>
+        <Link href="/discover" prefetch={false} className="dashboard-link">View all and search<ArrowRight className="size-3.5" aria-hidden /></Link>
       </div>
-      <JobMatches report={report} limit={5} />
+      <JobMatches initialJobs={jobs} today={today} report={report} limit={5} />
     </section>}
     <DeadlineLists jobs={summary.closest} certs={certifications.closest} today={today} />
     <section className="panel px-5 py-5 sm:px-6" aria-labelledby="todays-todos"><div className="dashboard-heading"><h2 id="todays-todos" className="text-xl font-semibold">Today&apos;s to-dos</h2><Link href="/todos" prefetch={false} className="dashboard-link">Open list<ArrowRight className="size-3.5" aria-hidden="true" /></Link></div>

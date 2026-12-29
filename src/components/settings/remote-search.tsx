@@ -5,11 +5,12 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { apiRequest } from '@/lib/api/client';
 import { JobMatches } from '@/components/jobs/job-matches';
+import type { JobItem } from '@/lib/jobs/items';
 import type { RemoteReport } from '@/lib/validators/remote-jobs';
 
-type Props = { terms: string[]; saving: boolean; initial: RemoteReport | null };
+type Props = { initialJobs: JobItem[]; today: string; terms: string[]; saving: boolean; initial: RemoteReport | null };
 
-export function RemoteSearch({ terms, saving, initial }: Props) {
+export function RemoteSearch({ terms, saving, initial, initialJobs, today }: Props) {
   const search = useMutation({
     retry: false,
     mutationFn: async () => {
@@ -35,7 +36,7 @@ export function RemoteSearch({ terms, saving, initial }: Props) {
       <Button asChild variant="outline" className="h-11"><a href="https://wellfound.com/remote" target="_blank" rel="noopener noreferrer">Browse Wellfound</a></Button>
     </div>
     {search.isError && <p role="alert" className="mt-2 text-sm text-destructive">Could not refresh matches. Try again later.</p>}
-    {current && <JobMatches report={report} />}
+    {current && <JobMatches initialJobs={initialJobs} today={today} report={report} />}
     {search.isSuccess && !current && <p className="mt-2 text-sm">Keywords changed. Search again with your latest terms.</p>}
   </section>;
 }
