@@ -15,4 +15,4 @@ jobs:
         run: |
           set -eu
           test -n "$CRON_SECRET"
-          curl --fail --max-time 70 --proto '=https' -X POST -H "x-cron-secret: $CRON_SECRET" "${APP_URL%/}/api/cron/remote-jobs"
+          curl --fail --max-time 70 --proto '=https' --json '{}' -H "x-cron-secret: $CRON_SECRET" "${APP_URL%/}/api/cron/remote-jobs"
