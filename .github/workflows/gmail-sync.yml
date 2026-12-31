@@ -3,6 +3,7 @@ on:
   schedule:
     - cron: '0 */6 * * *'
   workflow_dispatch:
+permissions: {}
 jobs:
   sync:
     runs-on: ubuntu-latest
@@ -12,6 +13,10 @@ jobs:
           CRON_SECRET: ${{ secrets.REMOTE_JOBS_CRON_SECRET }}
           APP_URL: https://apply-desk-six.vercel.app
         run: |
-          set -eu
+          set -euo pipefail
           test -n "$CRON_SECRET"
-          curl --fail --max-time 70 --proto '=https' -X POST -H "x-cron-secret: $CRON_SECRET" "$APP_URL/api/cron/gmail-sync"
+          curl --fail --silent --show-error --max-time 70 --proto '=https' --json '{}' -H "x-cron-secret: $CRON_SECRET" "$APP_URL/api/cron/gmail-sync" |
+            jq -er 'if .ok != true then error("Gmail request failed")
+              elif .data.skipped then "Skipped: \(.data.skipped)"
+              elif .data.processed != null then "Processed \(.data.processed) messages, \(.data.suggestions) suggestions"
+              else error("Unexpected Gmail response") end' | tee -a "$GITHUB_STEP_SUMMARY"

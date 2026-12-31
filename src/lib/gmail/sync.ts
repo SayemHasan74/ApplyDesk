@@ -14,10 +14,13 @@ import { gmailBudgetAvailable } from './budget';
 import { classifyEmails } from './classify';
 import { emailSuggestions } from './mapping';
 
-export async function syncGmail(user: CurrentUser) {
+export async function syncGmail(user: CurrentUser, trigger: 'manual' | 'cron' = 'manual') {
   if (user.role !== 'admin') throw new AppError('FORBIDDEN', 'Administrator access required');
   const connection = await getGmailConnection(user.userId);
-  if (!connection?.refreshTokenEnc) throw new AppError('FORBIDDEN', 'Gmail is not connected.');
+  if (!connection?.refreshTokenEnc) {
+    if (trigger === 'cron') return { skipped: 'Gmail is not connected' as const };
+    throw new AppError('FORBIDDEN', 'Gmail is not connected.');
+  }
   if (!await gmailBudgetAvailable(user)) return { skipped: 'AI limit' as const };
   const lease = await acquireGmailSync(user.userId, connection.refreshTokenEnc);
   try { return await syncConnected(user, connection.refreshTokenEnc); }

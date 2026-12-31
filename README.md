@@ -113,7 +113,8 @@ Follow [docs/DEPLOY.md](docs/DEPLOY.md) for variables, indexes and production OA
 Chrome/Edge can install the app in a standalone window; there is no service worker or offline mode.
 Gmail requires enabling its API, connecting in Settings and completing Google's consent setup.
 Publish OAuth **In production** to avoid testing-mode Gmail refresh tokens expiring after seven days.
-Set GitHub Actions secrets **`APP_URL`** and **`CRON_SECRET`** to match Vercel for the six-hour Gmail workflow.
+Set the GitHub Actions secret **`REMOTE_JOBS_CRON_SECRET`** to the Vercel **`CRON_SECRET`** value. Both workflows target https://apply-desk-six.vercel.app. Update both workflow URLs for another deployment.
+Gmail runs every six hours and reports a skip until you connect it in Settings. Check the run summary for the processed count or skip reason.
 Gmail production publishing and scheduled sync remain deployment steps, not enabled by cloning the repo.
 
 The [editable HTML design reference](.codex/design-references/applydesk-dark.html) uses existing demo content,

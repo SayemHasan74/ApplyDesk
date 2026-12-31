@@ -35,3 +35,11 @@ it('returns a skipped result when a later reservation exhausts the budget', asyn
   mocks.get.mockImplementation(async (path: string) => path.startsWith('messages?') ? { messages: [{ id: 'm1' }] } : { id: 'm1', threadId: 't1', payload: {} });
   mocks.classify.mockRejectedValue(new AiLimitError('admin')); expect(await syncGmail(admin)).toEqual({ skipped: 'AI limit' }); expect(mocks.persist).not.toHaveBeenCalled(); expect(mocks.release).toHaveBeenCalledTimes(1);
 });
+
+it('skips disconnected scheduled runs without touching Gmail or the sync timestamp', async () => {
+  mocks.connection.mockResolvedValue({ refreshTokenEnc: null });
+  expect(await syncGmail(admin, 'cron')).toEqual({ skipped: 'Gmail is not connected' });
+  expect(mocks.token).not.toHaveBeenCalled();
+  expect(mocks.time).not.toHaveBeenCalled();
+  await expect(syncGmail(admin)).rejects.toThrow('not connected');
+});
