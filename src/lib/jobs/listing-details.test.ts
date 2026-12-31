@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { listingPay, salaryRange, statedDeadline } from './listing-details';
+import { remoteJob } from '../validators/remote-jobs';
 import { jobFromMatch } from './discovery';
 
 it('distinguishes missing, unpaid, paid without amount, and stated stipend', () => {
@@ -19,4 +20,10 @@ it('preserves explicit deadlines and stipend when saving a listing', () => {
   const saved = jobFromMatch({ source: 'Himalayas', link: 'https://himalayas.app/jobs/a', company: 'Example',
     title: 'IT Intern', expires: null, published: 1700000000000, deadline: statedDeadline('Apply by January 5, 2027'), pay: 'BDT 12,000' });
   expect(saved).toMatchObject({ deadline: '2027-01-05', compensationStatus: 'paid', compensationText: 'BDT 12,000' });
+});
+
+it('reads missing pay and deadline stored as null by MongoDB', () => {
+  const row = remoteJob.parse({ source: 'Himalayas', title: 'IT Intern', company: 'Example',
+    link: 'https://himalayas.app/job/test', published: 1700000000000, expires: null, pay: null, deadline: null });
+  expect(jobFromMatch(row)).toMatchObject({ compensationStatus: 'unknown', deadline: null });
 });
