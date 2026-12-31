@@ -7,4 +7,9 @@ jobs:
   sync:
     runs-on: ubuntu-latest
     steps:
-      - run: curl --fail --max-time 70 -X POST -H "x-cron-secret: ${{ secrets.CRON_SECRET }}" "${{ secrets.APP_URL }}/api/cron/gmail-sync"
+      - name: Sync Gmail
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          APP_URL: ${{ secrets.APP_URL }}
+        run: |
+          curl --fail --max-time 70 -X POST -H "x-cron-secret: $CRON_SECRET" "$APP_URL/api/cron/gmail-sync"
