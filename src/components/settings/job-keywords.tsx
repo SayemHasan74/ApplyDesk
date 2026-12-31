@@ -48,7 +48,7 @@ export function JobKeywords({ terms, pending, save }: Props) {
       </li>)}
     </ul>
     {pending ? <p role="status" className="text-sm">Saving…</p> : url ?
-      <Button asChild variant="outline" className="h-11"><a href={url} target="_blank" rel="noopener noreferrer">LinkedIn Bangladesh <ExternalLink aria-hidden /></a></Button>
+      <Button asChild variant="outline" className="h-11"><a href={url} target="_blank" rel="noopener noreferrer">Open LinkedIn separately <ExternalLink aria-hidden /></a></Button>
       : <p className="text-sm text-muted-foreground">Add a keyword to start searching.</p>}
   </section>;
 }

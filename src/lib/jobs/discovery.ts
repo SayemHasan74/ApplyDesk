@@ -17,9 +17,9 @@ export function jobFromMatch(job: RemoteJob): JobCreate {
     jobType: /\bintern(?:ship)?\b/i.test(job.title) ? 'internship' : 'other',
     workMode: remote ? 'remote' : 'unknown', location: null,
     openDate: formatInTimeZone(job.published, TIMEZONE, 'yyyy-MM-dd'),
-    deadline: remote ? null : end, deadlineNote: remote && end ? 'Listing expires ' + end : null,
+    deadline: job.deadline ?? (remote ? null : end), deadlineNote: remote && end ? 'Listing expires ' + end : null,
     applyUrl: job.apply ?? job.link, sourceUrls: [job.link], createdFrom: 'url',
     priority: 'medium', notes: '', descriptionSummary: null, requirements: [], eligibility: null,
-    compensationStatus: 'unknown', compensationText: null,
+    compensationStatus: job.pay === 'Unpaid' ? 'unpaid' : job.pay ? 'paid' : 'unknown', compensationText: job.pay ?? null,
   };
 }

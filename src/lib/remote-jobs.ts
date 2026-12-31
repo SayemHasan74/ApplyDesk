@@ -1,3 +1,4 @@
+import { listingPay, salaryRange, statedDeadline } from './jobs/listing-details';
 import { bdjobs, cvGuy } from './bangladesh-jobs';
 import { load } from 'cheerio';
 import { z } from 'zod';
@@ -20,8 +21,10 @@ async function weWork(signal: AbortSignal) {
   for (const item of $('item').toArray()) {
     const field = (name: string) => $(item).find(name).text().trim();
     if (!/anywhere in the world|worldwide|bangladesh/i.test(field('region') + ' ' + field('country'))) continue;
+    const description = load(field('description')).text();
     const [company, ...role] = field('title').split(': ');
     const job = remoteJob.safeParse({ source: 'We Work Remotely', company, title: role.join(': '),
+      pay: listingPay(field('title') + ' ' + description), deadline: statedDeadline(description),
       link: field('guid') || field('link'), apply: field('link'), published: Date.parse(field('pubDate')),
       expires: field('expires_at') ? Date.parse(field('expires_at')) : null });
     if (job.success) jobs.push(job.data);
@@ -36,7 +39,9 @@ async function himalayas(term: string, signal: AbortSignal) {
   const jobs: RemoteJob[] = [];
   for (const row of feed.jobs) {
     if (Array.isArray(row.seniority) && row.seniority.length && !row.seniority.includes('Entry-level') && !row.seniority.includes('Mid-level')) continue;
+    const description = load(String(row.description ?? row.excerpt ?? '')).text();
     const job = remoteJob.safeParse({ source: 'Himalayas', company: row.companyName, title: row.title,
+      pay: listingPay(row.title + ' ' + description, salaryRange(row)), deadline: statedDeadline(description),
       link: row.guid ?? row.applicationLink, apply: row.applicationLink, published: Number(row.pubDate) * 1000,
       expires: row.expiryDate == null ? null : Number(row.expiryDate) * 1000 });
     if (job.success) jobs.push(job.data);
@@ -90,6 +95,7 @@ export async function searchRemote(terms: string[], previous: RemoteJob[] = [], 
   const counts = new Map<string, number>();
   for (const job of jobs.sort((a, b) => local(b) - local(a) || b.published - a.published)) {
     if (job.expires !== null && job.expires <= checked) continue;
+    if (job.deadline && Date.parse(job.deadline + 'T23:59:59.999+06:00') <= checked) continue;
     if (!matches(job.title, roles)) continue;
     const key = normalize(job.company) + ':' + normalize(job.title);
     const company = normalize(job.company);

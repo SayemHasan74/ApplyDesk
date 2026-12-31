@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { LoaderCircle } from 'lucide-react';
-import { linkedInSearch, newMatchLinks } from '@/lib/job-search';
+import { newMatchLinks } from '@/lib/job-search';
 import { useMutation } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -26,28 +26,21 @@ export function RemoteSearch({ terms, saving, initial, initialJobs, today }: Pro
       return remoteReport.nullable().parse(await apiRequest('/api/remote-jobs', 'POST', { posts }));
     },
     onSuccess: (next) => {
-      setAdded(newMatchLinks(report?.jobs ?? [], next?.jobs ?? []));
-      setReport(next);
+      const links = newMatchLinks(report?.jobs ?? [], next?.jobs ?? []);
+      setAdded(links);
+      setReport(next && { ...next, jobs: [...next.jobs].sort((a, b) => Number(links.has(b.link)) - Number(links.has(a.link))) });
     },
     onError: () => toast.error('Job search failed. Please try again.'),
   });
   const current = report && JSON.stringify(report.terms) === JSON.stringify(terms);
-  const linkedin = linkedInSearch(terms);
   const busy = saving || search.isPending;
 
   return <section className="py-5" aria-labelledby="remote-title">
-    <h2 id="remote-title" className="font-semibold">LinkedIn, Bdjobs and The CV Guy</h2>
-    <p className="mt-1 text-sm text-muted-foreground">Search now opens LinkedIn Bangladesh in a new tab. Return here for Bdjobs and The CV Guy matches, followed by remote jobs.</p>
-    <div className="mt-3 flex flex-wrap items-center gap-4">
-      {linkedin ? <Button asChild className="h-11">
-        <a href={linkedin} target="_blank" rel="noopener noreferrer" aria-disabled={busy}
-          onClick={(event) => { if (busy) event.preventDefault(); else search.mutate(); }}>
-          {search.isPending ? <><LoaderCircle className="animate-spin" aria-hidden />Searching…</> : 'Search now'}
-        </a>
-      </Button> : <Button className="h-11" disabled>Search now</Button>}
-      <a className="py-3 text-sm underline" href="https://bdjobs.com/h/jobs/" target="_blank" rel="noopener noreferrer">Browse Bdjobs</a>
-      <a className="py-3 text-sm underline" href="https://thecvguy.net/" target="_blank" rel="noopener noreferrer">Browse The CV Guy</a>
-    </div>
+    <h2 id="remote-title" className="font-semibold">Job matches</h2>
+    <p className="mt-1 text-sm text-muted-foreground">Refresh Bdjobs, The CV Guy and remote listings here. New matches appear first.</p>
+    <Button type="button" className="mt-3 h-11" disabled={busy || !terms.length} onClick={() => search.mutate()}>
+      {search.isPending ? <><LoaderCircle className="animate-spin" aria-hidden />Searching…</> : 'Search now'}
+    </Button>
     <div role="status" className="mt-3 text-sm font-medium">
       {search.isPending && 'Refreshing Bdjobs, The CV Guy and remote listings…'}
       {search.isSuccess && current && (added.size ? `Refreshed · ${added.size} new since your last search` : 'Refreshed · No new matches since your last search.')}

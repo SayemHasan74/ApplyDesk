@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isValidDateString } from '../date-only';
 import { REMOTE_SOURCES } from '../constants';
 import { settingsSchema } from './settings';
 
@@ -9,6 +10,8 @@ export const remoteJob = z.object({
   link: z.string().max(2048).url(),
   apply: z.string().max(2048).url().regex(/^https:\/\//).optional(),
   published: z.number().int().positive(),
+  pay: z.string().max(160).optional(),
+  deadline: z.string().max(10).refine(isValidDateString).optional(),
   expires: z.number().int().positive().nullable(),
 }).strict().refine(({ link, source }) => {
   const host = {

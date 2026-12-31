@@ -10,9 +10,12 @@ export async function cvPosts(terms: string[]) {
     return response.json();
   }
   const title = z.object({ rendered: z.string().max(600) });
-  const index = z.array(z.object({ id: z.number().int().positive(), title })).max(100)
-    .parse(await read('per_page=100&_fields=id,title'));
-  const ids = index.filter((post) => matches(post.title.rendered.split('|').at(-1) ?? '', terms))
+  const pageSchema = z.array(z.object({ id: z.number().int().positive(), title })).max(100);
+  const pages = await Promise.allSettled([1, 2, 3].map(async (page) =>
+    pageSchema.parse(await read('per_page=100&_fields=id,title&page=' + page))));
+  if (pages[0].status === 'rejected') throw pages[0].reason;
+  const index = pages.flatMap((page) => page.status === 'fulfilled' ? page.value : []);
+  const ids = index.filter((post) => post.title.rendered.includes('|') && matches(post.title.rendered.split('|').at(-1) ?? '', terms))
     .slice(0, 20).map((post) => post.id);
   if (!ids.length) return [];
   const posts = z.array(z.object({ title, link: z.string().max(2048).startsWith('https://thecvguy.net/'),

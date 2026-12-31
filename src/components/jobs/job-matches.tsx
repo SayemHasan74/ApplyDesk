@@ -36,14 +36,18 @@ export function JobMatches({ added, report, limit = 20, initialJobs, today }: Pr
     <p className="mt-2 text-sm">Save to Jobs adds a listing to your tracker. Open application takes you to the external site. Nothing is submitted here.</p>
     <ul className="mt-2 divide-y">{report.jobs.slice(0, limit).map((job) => {
       const local = job.source === 'Bdjobs' || job.source === 'The CV Guy';
+      const deadline = job.deadline ? date.format(Date.parse(job.deadline + 'T00:00:00+06:00'))
+        : local && job.expires ? date.format(job.expires) : 'Not stated';
       const tracked = isTracked(job, jobs);
       return <li key={job.link} className="flex flex-wrap items-center justify-between gap-x-4 py-3 text-sm">
         <div className="min-w-0 wrap-anywhere">
           <p className="font-semibold">{added?.has(job.link) && <span className="mr-2 rounded bg-primary px-2 py-1 text-xs text-primary-foreground">New</span>}{job.title}</p>
-          <p className="mt-1">{job.company} · {job.source}</p>
-          <p className="mt-1 text-muted-foreground">Posted {date.format(job.published)} · {local && job.expires
-            ? 'Deadline ' + date.format(job.expires) : 'Deadline not stated'}
-            {!local && job.expires && ' · Listing expires ' + date.format(job.expires)}</p>
+          <p className="mt-1">{job.company} · {job.source} · Posted {date.format(job.published)}</p>
+          <dl className="mt-2 flex flex-wrap gap-x-5 gap-y-1">
+            <div className="flex gap-2"><dt className="text-muted-foreground">Deadline</dt><dd>{deadline}</dd></div>
+            <div className="flex gap-2"><dt className="text-muted-foreground">{/\bintern(?:ship)?\b/i.test(job.title) ? 'Stipend' : 'Pay'}</dt><dd>{job.pay ?? 'Not stated'}</dd></div>
+          </dl>
+          {!local && job.expires && <p className="mt-1 text-xs text-muted-foreground">Listing expires {date.format(job.expires)}</p>}
         </div>
         <div className="flex flex-wrap items-center gap-4">
           <Button className="h-11" variant={tracked ? 'outline' : 'default'} disabled={pending || !!saving || tracked}
