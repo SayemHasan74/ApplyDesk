@@ -1,7 +1,5 @@
 name: Remote job search
 on:
-  schedule:
-    - cron: '0 3,14 * * *'
   workflow_dispatch:
 permissions: {}
 jobs:

@@ -81,3 +81,14 @@ it('filters the scheduled CV feed by current keywords when direct access fails',
   expect(report?.cvChecked).toBe(snapshot.checked);
   expect(report?.incomplete).not.toContain('The CV Guy');
 });
+
+it('uses browser results first and limits repeat remote companies', async () => {
+  const feed = vi.fn(async (url: string) => url.includes('himalayas') ?
+    Response.json({ jobs: [1, 2, 3].map((n) => ({ ...listing, title: 'Backend Developer ' + n })) }) : new Response('', { status: 503 }));
+  vi.stubGlobal('fetch', feed);
+  const local = { source: 'The CV Guy' as const, title: 'Backend Intern', company: 'Local',
+    link: 'https://thecvguy.net/job/', published: 1700000000000, expires: null };
+  const result = await searchRemote(['Backend'], [], undefined, [local, { ...local, title: 'HR Intern' }]);
+  expect(result?.jobs.map((job) => job.title)).toEqual(['Backend Intern', 'Backend Developer 1', 'Backend Developer 2']);
+  expect(feed.mock.calls.some(([url]) => url.includes('thecvguy.net'))).toBe(false);
+});

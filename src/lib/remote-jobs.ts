@@ -4,20 +4,7 @@ import { z } from 'zod';
 import { remoteJob, remoteReport, type RemoteJob, type CvSnapshot } from './validators/remote-jobs';
 import { AppError } from './errors';
 
-function normalize(text: string) {
-  return text.toLowerCase().replace(/\b(front|back)[- ]end\b/g, '$1end')
-    .replace(/\bfull[- ]stack\b/g, 'fullstack').replace(/\binternships?\b/g, 'intern')
-    .replace(/[^\p{L}\p{N}+#.]+/gu, ' ').trim();
-}
-
-function matches(title: string, terms: string[]) {
-  const role = normalize(title);
-  if (/\b(senior|sr|lead|principal|staff|director|manager|head)\b/.test(role)) return false;
-  return !terms.length || terms.some((term) => {
-    const key = normalize(term);
-    return !!key && (' ' + role + ' ').includes(' ' + key + ' ');
-  });
-}
+import { matches, normalize } from './job-search';
 
 async function read(url: string, signal: AbortSignal) {
   const response = await fetch(url, { signal, cache: 'no-store', redirect: 'error' });
@@ -67,7 +54,7 @@ async function cvListings(roles: string[], signal: AbortSignal) {
   return cvGuy(await details.json(), (title) => matches(title, roles));
 }
 
-export async function searchRemote(terms: string[], previous: RemoteJob[] = [], snapshot?: CvSnapshot) {
+export async function searchRemote(terms: string[], previous: RemoteJob[] = [], snapshot?: CvSnapshot, freshCv?: RemoteJob[]) {
   if (!terms.length) return null;
   const roles = terms.filter((term) => !/^remote( jobs?| work)?$/i.test(term));
   const queries = roles.length ? roles : [''];
@@ -77,7 +64,7 @@ export async function searchRemote(terms: string[], previous: RemoteJob[] = [], 
   if (roles.length) {
     sources.push('Bdjobs', 'The CV Guy');
     requests.push(read('https://bdjobs.com/h/jobs/', signal).then((r) => r.text()).then(bdjobs),
-      cvListings(roles, signal));
+      freshCv ? Promise.resolve(freshCv) : cvListings(roles, signal));
   }
   const results = await Promise.allSettled([...requests, ...queries.slice(0, 4).map((term) => himalayas(term, signal))]);
   for (let i = 4; i < queries.length; i += 4) {
@@ -100,11 +87,16 @@ export async function searchRemote(terms: string[], previous: RemoteJob[] = [], 
   if (roles.length) jobs.push(...previous.filter((job) => (job.source === 'Bdjobs' || (job.source === 'The CV Guy' && incomplete.has(job.source))) && job.expires));
   const local = (job: RemoteJob) => Number(job.source === 'Bdjobs' || job.source === 'The CV Guy');
   const unique = new Map<string, RemoteJob>();
+  const counts = new Map<string, number>();
   for (const job of jobs.sort((a, b) => local(b) - local(a) || b.published - a.published)) {
     if (job.expires !== null && job.expires <= checked) continue;
     if (!matches(job.title, roles)) continue;
     const key = normalize(job.company) + ':' + normalize(job.title);
-    if (!unique.has(key)) unique.set(key, job);
+    const company = normalize(job.company);
+    const count = counts.get(company) ?? 0;
+    if (unique.has(key) || (!local(job) && count >= 2)) continue;
+    unique.set(key, job);
+    counts.set(company, count + 1);
   }
   return remoteReport.parse({ checked, ...(cvChecked ? { cvChecked } : {}), terms, jobs: [...unique.values()].slice(0, 20), incomplete: [...incomplete] });
 }

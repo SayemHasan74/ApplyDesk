@@ -10,7 +10,7 @@ export function securityHeaders(production = process.env.NODE_ENV === 'productio
   ];
   if (production) headers.push({
     key: 'Content-Security-Policy',
-    value: "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
+    value: "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://thecvguy.net/wp-json/wp/v2/posts; media-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
   });
   return headers;
 }
