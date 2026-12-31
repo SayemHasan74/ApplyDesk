@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { linkedInSearch, matches } from './job-search';
+import { linkedInSearch, matches, newMatchLinks } from './job-search';
 import { settingsPatchSchema } from './validators/settings';
 
 it('uses only the current terms and stops when the last one is removed', () => {
@@ -30,4 +30,12 @@ it('keeps tech roles and rejects HR, unrelated internships and AI task listings'
   for (const title of ['HR Intern', 'IT Recruitment Intern', 'Civil Engineering', 'Content Marketing', 'Intern, Corporate Affairs', 'Software Engineer (AI Task Creation)']) {
     expect(matches(title, terms)).toBe(false);
   }
+});
+
+it('counts only new posts across refreshes, ignoring reordered or repeated listings', () => {
+  const a = { link: 'https://example.org/a' };
+  const b = { link: 'https://example.org/b' };
+  expect(newMatchLinks([a, b], [b, a]).size).toBe(0);
+  expect([...newMatchLinks([a], [a, b, b])]).toEqual([b.link]);
+  expect(newMatchLinks([a], []).size).toBe(0);
 });

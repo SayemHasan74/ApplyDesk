@@ -38,3 +38,8 @@ export function matches(title: string, terms: string[]) {
     return !!key && (' ' + role + ' ').includes(' ' + key + ' ');
   });
 }
+
+export function newMatchLinks(previous: { link: string }[], current: { link: string }[]) {
+  const seen = new Set(previous.map((job) => job.link));
+  return new Set(current.map((job) => job.link).filter((link) => !seen.has(link)));
+}

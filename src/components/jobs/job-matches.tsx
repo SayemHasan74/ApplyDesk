@@ -7,15 +7,15 @@ import { Button } from '@/components/ui/button';
 import type { JobItem } from '@/lib/jobs/items';
 import { isTracked, jobFromMatch } from '@/lib/jobs/discovery';
 import { useJobMutations } from './use-job-mutations';
-import { TIMEZONE } from '@/lib/constants';
+import { REMOTE_SOURCES, TIMEZONE } from '@/lib/constants';
 import type { RemoteReport, RemoteJob } from '@/lib/validators/remote-jobs';
 
 const date = new Intl.DateTimeFormat('en-GB', { timeZone: TIMEZONE, dateStyle: 'medium' });
-const time = new Intl.DateTimeFormat('en-GB', { timeZone: TIMEZONE, dateStyle: 'medium', timeStyle: 'short' });
+const time = new Intl.DateTimeFormat('en-GB', { timeZone: TIMEZONE, dateStyle: 'medium', timeStyle: 'medium' });
 
-type Props = { report: RemoteReport; limit?: number; initialJobs: JobItem[]; today: string };
+type Props = { added?: Set<string>; report: RemoteReport; limit?: number; initialJobs: JobItem[]; today: string };
 
-export function JobMatches({ report, limit = 20, initialJobs, today }: Props) {
+export function JobMatches({ added, report, limit = 20, initialJobs, today }: Props) {
   const { data: jobs } = useQuery({ queryKey: ['jobs'], initialData: initialJobs, refetchOnMount: false,
     queryFn: async () => (await import('@/lib/jobs/request')).fetchJobs() });
   const { run, pending } = useJobMutations(today);
@@ -29,6 +29,8 @@ export function JobMatches({ report, limit = 20, initialJobs, today }: Props) {
   }
   return <div className="mt-3">
     <p role="status" className="text-sm text-muted-foreground">{report.jobs.length} matches · Checked {time.format(report.checked)} (Dhaka)</p>
+    <p className="text-sm text-muted-foreground">{REMOTE_SOURCES.map((source) =>
+      source + ' ' + report.jobs.filter((job) => job.source === source).length).join(' · ')}</p>
     {report.cvChecked && <p className="text-sm text-muted-foreground">The CV Guy feed refreshed {time.format(report.cvChecked)} (Dhaka)</p>}
     {!!report.incomplete.length && <p role="alert" className="mt-1 text-sm text-destructive">Incomplete results from {report.incomplete.join(', ')}. Try again later.</p>}
     <p className="mt-2 text-sm">Save to Jobs adds a listing to your tracker. Open application takes you to the external site. Nothing is submitted here.</p>
@@ -37,7 +39,7 @@ export function JobMatches({ report, limit = 20, initialJobs, today }: Props) {
       const tracked = isTracked(job, jobs);
       return <li key={job.link} className="flex flex-wrap items-center justify-between gap-x-4 py-3 text-sm">
         <div className="min-w-0 wrap-anywhere">
-          <p className="font-semibold">{job.title}</p>
+          <p className="font-semibold">{added?.has(job.link) && <span className="mr-2 rounded bg-primary px-2 py-1 text-xs text-primary-foreground">New</span>}{job.title}</p>
           <p className="mt-1">{job.company} · {job.source}</p>
           <p className="mt-1 text-muted-foreground">Posted {date.format(job.published)} · {local && job.expires
             ? 'Deadline ' + date.format(job.expires) : 'Deadline not stated'}
